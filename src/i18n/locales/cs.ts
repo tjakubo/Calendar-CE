@@ -755,6 +755,8 @@ const messages: Record<MessageKey, string> = {
   'status.syncing': 'Synchronizace…',
   'status.firstSync': 'Načítání vašich kalendářů…',
   'status.refreshFailed': 'Obnovení se nezdařilo: {error}',
+  'account.findShared': 'Vyhledat sdílené kalendáře',
+  'account.findShared.done': 'Nalezené sdílené kalendáře: {n}',
   'save.saved': 'Uloženo',
   'save.localFailed': 'Do tohoto zařízení nelze uložit: úložiště je plné nebo blokované.',
   'save.reset': 'Nastavení obnovena',

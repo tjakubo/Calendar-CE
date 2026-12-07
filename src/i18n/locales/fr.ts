@@ -755,6 +755,8 @@ const messages: Record<MessageKey, string> = {
   'status.syncing': 'Synchronisation…',
   'status.firstSync': 'Récupération de vos agendas…',
   'status.refreshFailed': 'Impossible d’actualiser : {error}',
+  'account.findShared': 'Rechercher des calendriers partagés',
+  'account.findShared.done': 'Calendriers partagés trouvés : {n}',
   'save.saved': 'Enregistré',
   'save.localFailed': 'Impossible d’enregistrer sur cet appareil : l’espace de stockage est plein ou bloqué.',
   'save.reset': 'Paramètres réinitialisés',

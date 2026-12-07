@@ -14,6 +14,8 @@ export const syncEn = {
   'status.syncing': 'Syncing…',
   'status.firstSync': 'Getting your calendars…',
   'status.refreshFailed': "Couldn't refresh: {error}",
+  'account.findShared': 'Look for shared calendars',
+  'account.findShared.done': 'Shared calendars found: {n}',
 
   // Feedback on a change of the settings
   'save.saved': 'Saved',

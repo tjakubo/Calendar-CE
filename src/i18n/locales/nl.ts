@@ -755,6 +755,8 @@ const messages: Record<MessageKey, string> = {
   'status.syncing': 'Synchroniseren…',
   'status.firstSync': 'Je agenda\'s ophalen…',
   'status.refreshFailed': 'Kon niet vernieuwen: {error}',
+  'account.findShared': 'Zoeken naar gedeelde agenda’s',
+  'account.findShared.done': 'Gevonden gedeelde agenda’s: {n}',
   'save.saved': 'Opgeslagen',
   'save.localFailed': 'Kon niet opslaan op dit apparaat: de opslag is vol of geblokkeerd.',
   'save.reset': 'Instellingen hersteld',

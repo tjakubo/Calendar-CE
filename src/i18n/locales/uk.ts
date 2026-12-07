@@ -755,6 +755,8 @@ const messages: Record<MessageKey, string> = {
   'status.syncing': 'Синхронізація…',
   'status.firstSync': 'Отримання ваших календарів…',
   'status.refreshFailed': 'Не вдалося оновити: {error}',
+  'account.findShared': 'Шукати спільні календарі',
+  'account.findShared.done': 'Знайдено спільних календарів: {n}',
   'save.saved': 'Збережено',
   'save.localFailed': 'Не вдалося зберегти на цьому пристрої: сховище заповнене або заблоковане.',
   'save.reset': 'Налаштування скинуто',

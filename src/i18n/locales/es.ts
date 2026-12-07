@@ -755,6 +755,8 @@ const messages: Record<MessageKey, string> = {
   'status.syncing': 'Sincronizando…',
   'status.firstSync': 'Obteniendo tus calendarios…',
   'status.refreshFailed': 'No se pudo actualizar: {error}',
+  'account.findShared': 'Buscar calendarios compartidos',
+  'account.findShared.done': 'Calendarios compartidos encontrados: {n}',
   'save.saved': 'Guardado',
   'save.localFailed': 'No se pudo guardar en este dispositivo: el almacenamiento está lleno o bloqueado.',
   'save.reset': 'Ajustes restablecidos',

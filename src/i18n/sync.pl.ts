@@ -14,6 +14,8 @@ export const syncPl: Record<keyof typeof syncEn, string> = {
   'status.syncing': 'Synchronizowanie…',
   'status.firstSync': 'Pobieranie kalendarzy…',
   'status.refreshFailed': 'Nie udało się odświeżyć: {error}',
+  'account.findShared': 'Wyszukaj udostępnione kalendarze',
+  'account.findShared.done': 'Znalezione udostępnione kalendarze: {n}',
 
   'save.saved': 'Zapisano',
   'save.localFailed': 'Nie udało się zapisać na tym urządzeniu: pamięć jest pełna lub zablokowana.',

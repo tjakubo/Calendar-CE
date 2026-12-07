@@ -51,6 +51,12 @@ export interface Account {
   passwordBox?: string;
   principalUrl?: string;
   homeUrl?: string;
+  /**
+   * Calendar homes of other users that this login may read (a shared "family"
+   * account on Radicale, which has no sharing of its own). Found when the account is
+   * added and by "Look for shared calendars"; synced with the account's own calendars.
+   */
+  sharedHomes?: string[];
   email?: string;
   useProxy: boolean;
   lastSync?: number;
@@ -147,6 +153,11 @@ interface DataState extends PersistedData {
   setupLocalDefaults: () => Promise<void>;
   addCalDavAccount: (input: NewCalDavAccount) => Promise<Account>;
   updateAccount: (id: string, patch: Partial<Omit<Account, 'id' | 'kind' | 'password' | 'passwordBox'>>) => void;
+  /**
+   * Looks again for calendars of other users that the account may read, then
+   * syncs. Resolves to how many it holds from them now.
+   */
+  findSharedCalendars: (id: string) => Promise<number>;
   setAccountPassword: (id: string, password: string) => Promise<void>;
   removeAccount: (id: string) => Promise<void>;
   /**
@@ -1030,6 +1041,14 @@ export const useData = create<DataState>()(
             email: info.email,
             useProxy: input.useProxy,
           };
+          // Calendars of other users this login may read. A server that does not list them, or
+          // that fails here, only means the account starts without; "Look for shared calendars" asks again.
+          try {
+            const sharedHomes = (await backendFor(account).findSharedHomes?.()) ?? [];
+            if (sharedHomes.length) account.sharedHomes = sharedHomes;
+          } catch (err) {
+            console.warn('Could not look for shared calendars', errorKind(err));
+          }
           set((s) => ({ accounts: [...s.accounts, account] }));
           try {
             await get().syncAccount(account.id);
@@ -1043,6 +1062,17 @@ export const useData = create<DataState>()(
         },
 
         updateAccount: (id, patch) => patchAccount(id, patch),
+
+        findSharedCalendars: async (id) => {
+          if ((await openPassword(accountById(id))) === 'unavailable') throw new BackendError('locked', t('data.passwordUnavailable'));
+          const account = accountById(id);
+          if (!account || account.kind !== 'caldav') return 0;
+          const homes = (await backendFor(account).findSharedHomes?.()) ?? [];
+          patchAccount(id, { sharedHomes: homes.length ? homes : undefined });
+          await syncAfresh(id);
+          const inside = (url: string | undefined, home: string) => !!url && url.startsWith(home.endsWith('/') ? home : `${home}/`);
+          return get().calendars.filter((c) => c.accountId === id && homes.some((h) => inside(c.remoteId, h))).length;
+        },
 
         setAccountPassword: async (id, password) => {
           const passwordBox = noteWrapped(id, await sealSecret(password, id));

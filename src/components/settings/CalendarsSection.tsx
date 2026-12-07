@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { RefreshCw, Trash2, Plus, Pencil, Server, MonitorSmartphone, Lock, AlertCircle, AlertTriangle, Rss, PartyPopper, KeyRound, ChevronRight } from 'lucide-react';
+import { RefreshCw, Trash2, Plus, Pencil, Server, MonitorSmartphone, Users, Lock, AlertCircle, AlertTriangle, Rss, PartyPopper, KeyRound, ChevronRight } from 'lucide-react';
 import { useUi, errorMessage } from '@/store/ui';
 import { useSettings } from '@/store/settings';
 import { useSyncStatus } from '@/store/syncStatus';
@@ -56,11 +56,26 @@ export function AccountCard({ account }: { account: Account }) {
   const ui = useUi();
   const heading = useRef<HTMLHeadingElement>(null);
   const [askPassword, setAskPassword] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const syncingNow = useData((st) => st.syncing[account.id]);
   // The saved password cannot be read on this device (its key is gone, or did not open this time), or the server refused it.
   const passwordNeeded = needsPassword(account);
   const isLocal = account.kind === 'local';
   const title = isLocal ? t('settings.local') : account.name;
   const detail = isLocal ? t('settings.localHint') : `${account.username} · ${account.homeUrl ? new URL(account.homeUrl).host : account.serverUrl}`;
+
+  /** Asks the server again for calendars of other users that this login may read. */
+  const findShared = async () => {
+    setLooking(true);
+    try {
+      const found = await useData.getState().findSharedCalendars(account.id);
+      ui.toast(t('account.findShared.done', { n: found }), 'success');
+    } catch (err) {
+      ui.toast(t('status.refreshFailed', { error: errorMessage(err) }), 'error');
+    } finally {
+      setLooking(false);
+    }
+  };
 
   const remove = async () => {
     const ok = await ui.confirm({
@@ -93,6 +108,11 @@ export function AccountCard({ account }: { account: Account }) {
           <div className="text-text-weak line-clamp-2 text-xs break-words">{detail}</div>
           {!isLocal && <AccountStatus account={account} />}
         </div>
+        {!isLocal && (
+          <IconButton label={t('account.findShared')} disabled={looking || !!syncingNow} onClick={() => void findShared()}>
+            <Users size={16} className={looking ? 'animate-pulse motion-reduce:animate-none' : ''} />
+          </IconButton>
+        )}
         {!isLocal && (
           <IconButton label={t('settings.removeAccount')} onClick={() => void remove()}>
             <Trash2 size={16} />

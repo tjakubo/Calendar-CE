@@ -1,0 +1,35 @@
+# A throwaway Radicale to test calendars shared between users against.
+# Deploy as a Komodo stack with this folder (tests/) as its run directory: the
+# files in ./radicale are mounted from there, and the data lives in a named
+# volume that is removed with the stack ("Destroy" with its volumes, or
+# `docker compose down -v`). Nothing is written to the host's folders.
+# See README.md in this folder.
+
+name: calendar-test
+
+services:
+  radicale:
+    image: tomsquest/docker-radicale:3.5.0.0
+    command: ["/venv/bin/radicale", "--config", "/config/config"]
+    ports:
+      - "${RADICALE_PORT:-5299}:5232"
+    volumes:
+      # config, users and rights; readable by everyone (the server runs as an unprivileged user)
+      - ./radicale:/config:ro
+      - radicale-data:/data
+    init: true
+    mem_limit: 256m
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - KILL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+volumes:
+  radicale-data:

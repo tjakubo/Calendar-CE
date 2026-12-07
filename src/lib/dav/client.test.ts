@@ -425,3 +425,74 @@ describe('messages', () => {
     expect(names).toEqual(['Holidays PL', 'bad%E0%A4%A', 'work']);
   });
 });
+
+describe('shared homes', () => {
+  const calendarResponse = (href: string, name: string) =>
+    `<d:response><d:href>${href}</d:href><d:propstat><d:prop>
+      <d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>${name}</d:displayname>
+      <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>
+    </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+  const folder = (href: string) =>
+    `<d:response><d:href>${href}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+  const asksFor = (req: DavRequest, what: string) => req.method === 'PROPFIND' && !!req.body?.includes(what);
+
+  /** A server in Radicale's shape: the logins' principals sit side by side under the root. */
+  const radicale: Handler = (req) => {
+    const calendars = asksFor(req, 'current-user-privilege-set');
+    if (req.url === 'https://dav.example.com/' && !calendars) {
+      return { status: 207, body: ms(folder('/') + folder('/alice/') + folder('/family/') + folder('/empty/') + folder('/locked/') + '<d:response><d:href>/readme.txt</d:href><d:propstat><d:prop><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>') };
+    }
+    if (req.url === 'https://dav.example.com/family/' && calendars) return { status: 207, body: ms(calendarResponse('/family/trips/', 'Trips')) };
+    if (req.url === 'https://dav.example.com/empty/' && calendars) return { status: 207, body: ms(folder('/empty/')) };
+    if (req.url === 'https://dav.example.com/locked/' && calendars) return { status: 403 };
+    return undefined;
+  };
+  const clientFor = (...handlers: Handler[]) => {
+    const { transport, log } = mockTransport(handlers);
+    return { client: new CalDavClient(transport, { username: 'alice', password: 'pw' }), log };
+  };
+  const find = (client: CalDavClient) => client.findSharedHomes('https://dav.example.com/alice/', 'https://dav.example.com/alice/');
+
+  it('keeps the folders beside the principal that hold calendars, and no others', async () => {
+    const { client } = clientFor(radicale);
+    expect(await find(client)).toEqual(['https://dav.example.com/family/']);
+  });
+
+  it('does not look inside its own folders, the parent or what is not a collection', async () => {
+    const { client, log } = clientFor(radicale);
+    await find(client);
+    const looked = log.filter((r) => r.body?.includes('current-user-privilege-set')).map((r) => r.url);
+    expect(looked).toEqual(['https://dav.example.com/family/', 'https://dav.example.com/empty/', 'https://dav.example.com/locked/']);
+  });
+
+  it('gives an empty list from a server that does not list its folders', async () => {
+    for (const status of [403, 404, 405, 500]) {
+      const { client } = clientFor((req) => (asksFor(req, 'resourcetype') ? { status } : undefined));
+      expect(await find(client)).toEqual([]);
+    }
+  });
+
+  it('does not follow a listing that names another host', async () => {
+    const { client, log } = clientFor((req) =>
+      asksFor(req, 'resourcetype') && !asksFor(req, 'current-user-privilege-set') ? { status: 207, body: ms(folder('https://evil.example.net/family/')) } : undefined,
+    );
+    expect(await find(client)).toEqual([]);
+    expect(log.some((r) => r.url.includes('evil.example.net'))).toBe(false);
+  });
+
+  it('asks for nothing when the principal sits at the root', async () => {
+    const { client, log } = clientFor(radicale);
+    expect(await client.findSharedHomes('https://dav.example.com/', 'https://dav.example.com/')).toEqual([]);
+    expect(log).toEqual([]);
+  });
+
+  it('fails on a refused login, as that says nothing about sharing', async () => {
+    const { client } = clientFor(() => ({ status: 401 }));
+    await expect(find(client)).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('fails when a folder cannot be read for a reason other than being refused', async () => {
+    const { client } = clientFor((req) => (req.url === 'https://dav.example.com/family/' && asksFor(req, 'current-user-privilege-set') ? { status: 401 } : undefined), radicale);
+    await expect(find(client)).rejects.toMatchObject({ status: 401 });
+  });
+});
