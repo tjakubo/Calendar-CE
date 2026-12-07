@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { claimInstance, TAKE_OVER_MS, type Instance } from './instance';
+import { claimInstance, TAKE_OVER_MS, whenActive, type Instance } from './instance';
 import { IDBFactory } from 'fake-indexeddb';
 import { createEventIcs } from '@/lib/ical/events';
 vi.setConfig({ testTimeout: 30_000 });
@@ -157,12 +157,20 @@ describe('one copy of the app per browser', () => {
     expect(again.runs()).toBe(false);
   });
 
-  it('tells a page that was taken over from, once it loads again, so that it does not take the app back', async () => {
+  /** Whether the person is looking at the page, as the browser says. */
+  function setActive(active: boolean) {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(active ? 'visible' : 'hidden');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(active);
+  }
+
+  /** Two pages, the first taken over from while `firstActive`; then the first loads again and says what it is told. */
+  async function reloadAfterTakeOver(firstActive: boolean): Promise<boolean[]> {
     sessionStorage.clear();
     const first = openPage();
     await tick();
     const second = openPage();
     await tick();
+    setActive(firstActive);
     second.instance.takeOver();
     await tick();
     expect(first.replaced).toHaveBeenCalledTimes(1);
@@ -172,15 +180,47 @@ describe('one copy of the app per browser', () => {
 
     // The first page, loaded again in the same tab (sessionStorage stays), waits and is told why.
     const told: boolean[] = [];
-    const wait = () => claimInstance({ locks: locks.page(++pages), onWaiting: ({ afterReplaced }) => told.push(afterReplaced), onReplaced: () => {} });
+    const wait = () => claimInstance({ locks: locks.page(++pages), onWaiting: ({ yielded }) => told.push(yielded), onReplaced: () => {} });
     wait();
     await tick();
-    expect(told).toEqual([true]);
     // The mark is used up: a page that was not taken over from is not told so.
     wait();
     await tick();
-    expect(told).toEqual([true, false]);
     sessionStorage.clear();
+    return told;
+  }
+
+  it('tells a page that was taken over from while in use, once it loads again, so that it does not take the app back', async () => {
+    expect(await reloadAfterTakeOver(true)).toEqual([true, false]);
+  });
+
+  it('does not hold it against a page that was in the background when taken over from', async () => {
+    expect(await reloadAfterTakeOver(false)).toEqual([false, false]);
+  });
+
+  it('runs what waits for the person at once if they are on the page, else when they come to it', () => {
+    const run = vi.fn();
+    setActive(true);
+    whenActive(run);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    const later = vi.fn();
+    setActive(false);
+    const cancel = whenActive(later);
+    window.dispatchEvent(new Event('focus'));
+    expect(later).not.toHaveBeenCalled();
+    setActive(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    expect(later).toHaveBeenCalledTimes(1);
+
+    const never = vi.fn();
+    setActive(false);
+    whenActive(never)();
+    setActive(true);
+    window.dispatchEvent(new Event('focus'));
+    expect(never).not.toHaveBeenCalled();
+    cancel();
   });
 
   it('takes the lock from a page that does not answer, which stops as soon as it runs', async () => {

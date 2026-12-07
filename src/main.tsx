@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import '@fontsource-variable/inter';
 import './styles/index.css';
-import { claimInstance } from './lib/instance';
+import { claimInstance, whenActive } from './lib/instance';
 import { wantsAutoTakeOver } from './lib/instanceSetting';
 import { LoadFailedScreen, OtherTabScreen } from './components/ui/OtherTabScreen';
 
@@ -23,17 +23,25 @@ let waiting: Root | null = null;
 const instance = claimInstance({
   // The Android app is one copy by itself.
   ...(isNative ? { locks: null } : {}),
-  onWaiting({ afterReplaced }) {
-    // A page that was just taken over from waits instead of taking the app back, or the two would pass it between them for good.
-    const automatic = !afterReplaced && wantsAutoTakeOver();
+  onWaiting({ yielded }) {
     waiting = createRoot(container);
-    waiting.render(
-      <StrictMode>
-        <OtherTabScreen automatic={automatic} onUseHere={() => instance.takeOver()} />
-      </StrictMode>,
-    );
-    // As if "Use here" were pressed. `instance` is there by the time the lock answers.
-    if (automatic) queueMicrotask(() => instance.takeOver());
+    const show = (switching: boolean) =>
+      waiting?.render(
+        <StrictMode>
+          <OtherTabScreen key={String(switching)} automatic={switching} onUseHere={() => instance.takeOver()} />
+        </StrictMode>,
+      );
+    show(false);
+    // As if "Use here" were pressed, once the person is on this page. Not after being taken over from while in use,
+    // or the two pages would pass the app between them for good. `instance` is there by the time the lock answers.
+    if (!yielded && wantsAutoTakeOver()) {
+      queueMicrotask(() =>
+        whenActive(() => {
+          show(true);
+          instance.takeOver();
+        }),
+      );
+    }
   },
 });
 
