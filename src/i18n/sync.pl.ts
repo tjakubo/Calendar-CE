@@ -27,6 +27,9 @@ export const syncPl: Record<keyof typeof syncEn, string> = {
   'settings.group.format': 'Język i format',
   'settings.group.view': 'Widok kalendarza',
   'settings.group.newEvents': 'Nowe wydarzenia',
+  'settings.group.windows': 'Karty i okna',
+  'settings.autoTakeOver': 'Przejmuj od innej karty',
+  'settings.autoTakeOver.hint': 'Gdy aplikacja jest już otwarta w innej karcie lub oknie, ta karta przejmuje ją od razu, zamiast czekać na „Użyj tutaj”. Tamta karta pokazuje wtedy stronę oczekiwania, a niezapisane tam zmiany są tracone.',
   'settings.allSettings': 'Wszystkie ustawienia',
 
   'settings.textSize.system': 'Rozmiar tekstu jak w systemie',

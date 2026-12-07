@@ -29,6 +29,9 @@ export const syncEn = {
   'settings.group.format': 'Language and format',
   'settings.group.view': 'Calendar view',
   'settings.group.newEvents': 'New events',
+  'settings.group.windows': 'Tabs and windows',
+  'settings.autoTakeOver': 'Take over from another tab',
+  'settings.autoTakeOver.hint': 'When the app is already open in another tab or window, this one takes over at once instead of waiting for you to press "Use here". The other tab then shows the waiting page, and changes not saved there are lost.',
   'settings.allSettings': 'All settings',
 
   // Settings → Appearance → text size

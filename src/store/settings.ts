@@ -108,6 +108,13 @@ export interface Settings {
   defaultTaskListId?: string;
   /** Extra addresses (comma separated) that identify the user in invitations. */
   myEmails: string;
+  /**
+   * A tab opened while the app runs in another one takes over at once instead
+   * of waiting for "Use here". Unset until the user chooses: then the
+   * operator's default applies (CALENDAR_AUTO_TAKEOVER; lib/instanceSetting.ts,
+   * which reads this from storage before any store loads).
+   */
+  autoTakeOver?: boolean;
   showTasksInCalendar: boolean;
   showCompletedTasks: boolean;
   tasksPanelOpen: boolean;
@@ -267,7 +274,7 @@ export const useSettings = create<SettingsStore>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       update: (patch) => set(patch),
-      reset: () => set(DEFAULT_SETTINGS),
+      reset: () => set({ ...DEFAULT_SETTINGS, autoTakeOver: undefined }),
     }),
     {
       name: 'calendar.settings',

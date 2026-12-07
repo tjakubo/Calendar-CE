@@ -16,5 +16,13 @@ export interface AppLinks {
 }
 
 export function resolveLinks(env?: Record<string, string | undefined>): AppLinks;
+
+/** Defaults for settings each person can change; only those that are set. */
+export interface SettingDefaults {
+  /** CALENDAR_AUTO_TAKEOVER: a tab takes over from the one that runs the app at once. */
+  autoTakeOver?: true;
+}
+
+export function resolveDefaults(env?: Record<string, string | undefined>): SettingDefaults;
 export const publicConfig: PublicConfig;
 export const appUrl: string;

@@ -18,9 +18,9 @@ afterEach(() => {
   root.unmount();
 });
 
-function show(onUseHere = () => {}) {
+function show(onUseHere = () => {}, automatic = false) {
   root = createRoot(host);
-  flushSync(() => root.render(h(OtherTabScreen, { onUseHere })));
+  flushSync(() => root.render(h(OtherTabScreen, { onUseHere, automatic })));
 }
 
 describe('OtherTabScreen', () => {
@@ -37,6 +37,16 @@ describe('OtherTabScreen', () => {
     flushSync(() => button.click());
     expect(onUseHere).toHaveBeenCalledTimes(1);
     expect(button.textContent).toContain('Przełączanie na tę kartę…');
+  });
+
+  it('shows the switch as under way from the start when the app is taken over without a press', () => {
+    const onUseHere = vi.fn();
+    show(onUseHere, true);
+    const button = host.querySelector('button')!;
+    expect(button.textContent).toContain('Switching to this tab…');
+    // The page that takes over asks by itself; a press adds nothing.
+    flushSync(() => button.click());
+    expect(onUseHere).not.toHaveBeenCalled();
   });
 
   it('has a page of its own for an app that could not be loaded', () => {

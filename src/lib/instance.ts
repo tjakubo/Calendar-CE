@@ -18,19 +18,50 @@
 // has the lock taken from it after a few seconds, and loads again as soon as
 // it runs.
 //
+// A page that waits may also take over at once, without being asked
+// (`autoTakeOver`, decided by the caller). A copy that was itself taken over
+// from does not do that when it loads again: it would take the app straight
+// back, and the two would pass it between them for good. It waits, with the
+// button, like any other page (`afterReplaced`).
+//
 // This module loads nothing else of the app: a page that waits must not have
 // read what the copy that runs is still changing.
 
 const LOCK = 'calendar-app';
 const CHANNEL = 'calendar-app';
 const GIVE_WAY = 'give-way';
+/** Kept in sessionStorage, which a page keeps when it loads again: this copy was taken over from. */
+const REPLACED_MARK = 'calendar-app-replaced';
+
+function markReplaced(): void {
+  try {
+    sessionStorage.setItem(REPLACED_MARK, '1');
+  } catch {
+    // Without it this copy may take the app back once, which it can be told off for by the user.
+  }
+}
+
+/** Whether this page is the one that was taken over from, loading again; the mark is used up by asking. */
+function consumeReplacedMark(): boolean {
+  try {
+    const marked = sessionStorage.getItem(REPLACED_MARK) === '1';
+    if (marked) sessionStorage.removeItem(REPLACED_MARK);
+    return marked;
+  } catch {
+    return false;
+  }
+}
 
 /** How long the copy that runs has to give way before the lock is taken from it. */
 export const TAKE_OVER_MS = 5000;
 
 export interface InstanceOptions {
-  /** Another page runs the app. Shown until `ready` resolves, with a way to `takeOver`. */
-  onWaiting: () => void;
+  /**
+   * Another page runs the app. Shown until `ready` resolves, with a way to
+   * `takeOver`. `afterReplaced`: this page ran the app until another took over
+   * and has loaded again, so it must not take it back by itself.
+   */
+  onWaiting: (info: { afterReplaced: boolean }) => void;
   /** This page ran the app and another one took over: it must stop at once. Loads the page again unless given. */
   onReplaced?: () => void;
   /** The browser's lock manager; null where there is none to use (the Android app is one copy by itself). */
@@ -59,7 +90,11 @@ function browserLocks(): LockManager | null {
 export function claimInstance(options: InstanceOptions): Instance {
   const locks = options.locks === undefined ? browserLocks() : options.locks;
   if (!locks || typeof BroadcastChannel === 'undefined') return { ready: Promise.resolve(), takeOver: () => {} };
-  const replaced = options.onReplaced ?? (() => window.location.reload());
+  const afterReplaced = consumeReplacedMark();
+  const replaced = () => {
+    markReplaced();
+    (options.onReplaced ?? (() => window.location.reload()))();
+  };
 
   let granted = false;
   let asked = false;
@@ -88,7 +123,7 @@ export function claimInstance(options: InstanceOptions): Instance {
   void locks
     .request(LOCK, { ifAvailable: true }, (lock) => {
       if (lock) return hold(lock);
-      options.onWaiting();
+      options.onWaiting({ afterReplaced });
       // Waits its turn: starts by itself once the copy before it is gone.
       void locks.request(LOCK, hold).catch(lost);
       return undefined;

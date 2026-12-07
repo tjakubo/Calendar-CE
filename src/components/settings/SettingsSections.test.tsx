@@ -110,7 +110,47 @@ describe('General', () => {
 
   it('groups its rows under headings', async () => {
     await render(h(GeneralSection));
-    expect([...document.querySelectorAll('section > h3')].map((e) => e.textContent)).toEqual(['Language and format', 'Calendar view', 'New events']);
+    expect([...document.querySelectorAll('section > h3')].map((e) => e.textContent)).toEqual(['Language and format', 'Calendar view', 'New events', 'Tabs and windows']);
+  });
+
+  describe('taking over from another tab', () => {
+    const toggle = () => {
+      const id = [...document.querySelectorAll('label span[id]')].find((l) => l.textContent === en['settings.autoTakeOver'])!.id;
+      return document.querySelector<HTMLButtonElement>(`[role="switch"][aria-labelledby="${id}"]`)!;
+    };
+    const serve = (content: string) => (document.head.innerHTML = `<meta name="calendar-defaults" content="${content}">`);
+    afterEach(() => {
+      document.head.innerHTML = '';
+      useSettings.setState({ autoTakeOver: undefined });
+    });
+
+    it('is off until the operator or the user turns it on, and says what it costs', async () => {
+      await render(h(GeneralSection));
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(document.getElementById(toggle().getAttribute('aria-describedby')!)!.textContent).toBe(en['settings.autoTakeOver.hint']);
+      expect(en['settings.autoTakeOver.hint']).toContain('changes not saved there are lost');
+    });
+
+    it('shows the default the operator gave until the user chooses, and keeps the choice', async () => {
+      serve('{&quot;autoTakeOver&quot;:true}');
+      await render(h(GeneralSection));
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      expect(useSettings.getState().autoTakeOver).toBeUndefined();
+      toggle().click();
+      await vi.waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('false'));
+      // A no is a choice too: it is stored, and the operator's default no longer applies.
+      expect(useSettings.getState().autoTakeOver).toBe(false);
+    });
+
+    it('goes back to the operator\'s default when the settings are reset', async () => {
+      serve('{&quot;autoTakeOver&quot;:true}');
+      useSettings.setState({ autoTakeOver: false });
+      await render(h(GeneralSection));
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      useSettings.getState().reset();
+      await vi.waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('true'));
+      expect(useSettings.getState().autoTakeOver).toBeUndefined();
+    });
   });
 
   it('writes the days the week can start on with a capital letter, in one row that shares the width', async () => {

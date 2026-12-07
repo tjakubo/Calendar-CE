@@ -5,9 +5,9 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { appUrl, resolveLinks, resolvePublicConfig } from './publicConfig.mjs';
+import { appUrl, resolveDefaults, resolveLinks, resolvePublicConfig } from './publicConfig.mjs';
 import { contentSecurityPolicy, hstsFromEnv, PERMISSIONS_POLICY, securityHeaders } from './securityHeaders.mjs';
-import { LINKS_META, STOP_GRACE, createAppServer, createRequestHandler, handleRequest, linksInjector, stopGracefully } from './server.mjs';
+import { DEFAULTS_META, LINKS_META, STOP_GRACE, createAppServer, createRequestHandler, defaultsInjector, handleRequest, linksInjector, stopGracefully } from './server.mjs';
 
 // Declared in src/vite-env.d.ts, which is outside this folder's type-check.
 declare const __APP_VERSION__: string;
@@ -298,6 +298,36 @@ describe('server', () => {
       expect(linksInjector({ privacy: '', terms: '', contact: '' })).toBeNull();
       expect(linksInjector(undefined)).toBeNull();
       expect(linksInjector({ terms: 'https://example.org/terms' })!(Buffer.from('<p>no head</p>')).toString()).toBe('<p>no head</p>');
+    });
+
+    it('writes the defaults the operator gave to settings into the pages, next to the links', async () => {
+      const withDefaults = createAppServer({ root: join(dir, 'dist'), links: { terms: 'https://example.org/terms' }, defaults: { autoTakeOver: true } });
+      try {
+        const res = await get('/', { port: await listen(withDefaults) });
+        const defaults = `<meta name="${DEFAULTS_META}" content="{&quot;autoTakeOver&quot;:true}">`;
+        expect(res.body).toContain(defaults);
+        expect(res.body).toContain(`<meta name="${LINKS_META}"`);
+        expect(res.headers['content-length']).toBe(String(Buffer.byteLength(res.body)));
+      } finally {
+        withDefaults.close();
+      }
+      // Without any it adds nothing, so the pages stay as they were built.
+      expect(defaultsInjector({})).toBeNull();
+      expect(defaultsInjector(undefined)).toBeNull();
+      const bare = createAppServer({ root: join(dir, 'dist'), links: {}, defaults: {} });
+      try {
+        expect((await get('/', { port: await listen(bare) })).body).toBe(SHELL);
+      } finally {
+        bare.close();
+      }
+    });
+
+    it('reads the defaults for settings from the environment', () => {
+      expect(resolveDefaults({})).toEqual({});
+      expect(resolveDefaults({ CALENDAR_AUTO_TAKEOVER: '' })).toEqual({});
+      expect(resolveDefaults({ CALENDAR_AUTO_TAKEOVER: 'false' })).toEqual({});
+      expect(resolveDefaults({ CALENDAR_AUTO_TAKEOVER: '0' })).toEqual({});
+      for (const on of ['true', 'TRUE', '1', 'yes', 'on', ' true ']) expect(resolveDefaults({ CALENDAR_AUTO_TAKEOVER: on }), on).toEqual({ autoTakeOver: true });
     });
 
     it('says what is wrong when there is no build', async () => {

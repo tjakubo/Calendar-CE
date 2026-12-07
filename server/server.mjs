@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleDavProxy, proxyNotices } from './davProxy.mjs';
-import { resolveLinks } from './publicConfig.mjs';
+import { resolveDefaults, resolveLinks } from './publicConfig.mjs';
 import { securityHeaders } from './securityHeaders.mjs';
 
 const DIST = resolve(fileURLToPath(new URL('..', import.meta.url)), 'dist');
@@ -62,6 +62,8 @@ function sendPlain(res, status, text = '') {
 
 /** The meta tag the app reads the server's links from (src/lib/links.ts). */
 export const LINKS_META = 'calendar-links';
+/** The meta tag the app reads the operator's defaults for its settings from (src/lib/instanceSetting.ts). */
+export const DEFAULTS_META = 'calendar-defaults';
 
 const escapeAttribute = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -73,9 +75,22 @@ const escapeAttribute = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&qu
  * is set, which leaves the pages as they were built.
  */
 export function linksInjector(links) {
-  const set = Object.fromEntries(Object.entries(links ?? {}).filter(([, value]) => typeof value === 'string' && value));
+  return metaInjector(LINKS_META, links);
+}
+
+/**
+ * The operator's defaults for settings (CALENDAR_AUTO_TAKEOVER) as a meta tag
+ * in every HTML page; null when none is set.
+ */
+export function defaultsInjector(defaults) {
+  return metaInjector(DEFAULTS_META, defaults);
+}
+
+/** Writes the entries of `values` that are set (a text, or true) as the content of a meta tag at the end of the page's head. */
+function metaInjector(name, values) {
+  const set = Object.fromEntries(Object.entries(values ?? {}).filter(([, value]) => value === true || (typeof value === 'string' && value)));
   if (!Object.keys(set).length) return null;
-  const tag = Buffer.from(`<meta name="${LINKS_META}" content="${escapeAttribute(JSON.stringify(set))}">`);
+  const tag = Buffer.from(`<meta name="${name}" content="${escapeAttribute(JSON.stringify(set))}">`);
   return (html) => {
     const end = html.indexOf('</head>');
     return end < 0 ? html : Buffer.concat([html.subarray(0, end), tag, html.subarray(end)]);
@@ -149,9 +164,10 @@ async function serveStatic(req, res, root, headers, inject) {
  * compatible function, `links` the links written into HTML pages (default:
  * VITE_PRIVACY_URL, VITE_TERMS_URL and VITE_CONTACT_URL from the environment).
  */
-export function createRequestHandler({ root = DIST, headers = securityHeaders(), proxy = handleDavProxy, links = resolveLinks() } = {}) {
+export function createRequestHandler({ root = DIST, headers = securityHeaders(), proxy = handleDavProxy, links = resolveLinks(), defaults = resolveDefaults() } = {}) {
   const base = resolve(root);
-  const inject = linksInjector(links);
+  const injectors = [linksInjector(links), defaultsInjector(defaults)].filter(Boolean);
+  const inject = injectors.length ? (html) => injectors.reduce((page, add) => add(page), html) : null;
   return async function handleRequest(req, res) {
     try {
       if (await proxy(req, res)) return;

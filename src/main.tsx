@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import '@fontsource-variable/inter';
 import './styles/index.css';
 import { claimInstance } from './lib/instance';
+import { wantsAutoTakeOver } from './lib/instanceSetting';
 import { LoadFailedScreen, OtherTabScreen } from './components/ui/OtherTabScreen';
 
 // Only what is above loads before this page may run the app: the app's
@@ -22,13 +23,17 @@ let waiting: Root | null = null;
 const instance = claimInstance({
   // The Android app is one copy by itself.
   ...(isNative ? { locks: null } : {}),
-  onWaiting() {
+  onWaiting({ afterReplaced }) {
+    // A page that was just taken over from waits instead of taking the app back, or the two would pass it between them for good.
+    const automatic = !afterReplaced && wantsAutoTakeOver();
     waiting = createRoot(container);
     waiting.render(
       <StrictMode>
-        <OtherTabScreen onUseHere={() => instance.takeOver()} />
+        <OtherTabScreen automatic={automatic} onUseHere={() => instance.takeOver()} />
       </StrictMode>,
     );
+    // As if "Use here" were pressed. `instance` is there by the time the lock answers.
+    if (automatic) queueMicrotask(() => instance.takeOver());
   },
 });
 

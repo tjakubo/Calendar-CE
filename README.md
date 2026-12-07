@@ -411,6 +411,7 @@ Every setting is an environment variable: `environment:` in `docker-compose.yml`
 | `VITE_PRIVACY_URL` | *(empty)*               | Link to your privacy policy, shown in the app. Empty means it isn't shown                    |
 | `VITE_TERMS_URL`   | *(empty)*               | Link to your terms of service                                                                |
 | `VITE_CONTACT_URL` | *(empty)*               | A contact page or a `mailto:` address                                                        |
+| `CALENDAR_AUTO_TAKEOVER` | `false`           | Default of Settings › General › "Take over from another tab". `true`: a tab opened while the app runs in another one takes over at once, and the other tab shows the waiting page (unsaved edits there are lost). Everyone can change it for their own browser. Read when the server starts |
 
 `npm run build` reads the same variables, so a build of your own (and the Android app, which has no server) can carry
 them too; the server's values take precedence.

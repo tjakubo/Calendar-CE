@@ -99,9 +99,10 @@ function StartCard({ icon, title, body, heading, children }: { icon: ReactNode; 
  * browser: why it does not run here too, and a button that moves it here.
  * Depends on nothing that loads the app's stores.
  */
-export function OtherTabScreen({ onUseHere }: { onUseHere: () => void }) {
+export function OtherTabScreen({ onUseHere, automatic = false }: { onUseHere: () => void; automatic?: boolean }) {
   const { t, heading } = useStartPage();
-  const [asked, setAsked] = useState(false);
+  // `automatic`: the app is being taken over from the other page without a press, so it shows as switching from the start.
+  const [asked, setAsked] = useState(automatic);
   return (
     <StartCard icon={<AppWindow size={22} />} title={t('app.otherTab.title')} body={t('app.otherTab.body')} heading={heading}>
       <Button

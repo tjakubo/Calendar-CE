@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { DavProxyHandler } from './davProxy.mjs';
-import type { AppLinks } from './publicConfig.mjs';
+import type { AppLinks, SettingDefaults } from './publicConfig.mjs';
 
 export interface RequestHandlerOptions {
   /** Directory to serve; default `dist` next to the `server` folder. */
@@ -11,12 +11,18 @@ export interface RequestHandlerOptions {
   proxy?: DavProxyHandler;
   /** Links written into every HTML page; default `resolveLinks()` (the environment). */
   links?: Partial<AppLinks>;
+  /** The operator's defaults for settings, written into every HTML page; default `resolveDefaults()` (the environment). */
+  defaults?: SettingDefaults;
 }
 
 /** The meta tag the app reads the server's links from. */
 export const LINKS_META: string;
 /** Writes the links that are set into an HTML page; null when none is set. */
 export function linksInjector(links: Partial<AppLinks> | null | undefined): ((html: Buffer) => Buffer) | null;
+/** The meta tag the app reads the operator's defaults for settings from. */
+export const DEFAULTS_META: string;
+/** Writes the defaults that are set into an HTML page; null when none is set. */
+export function defaultsInjector(defaults: SettingDefaults | null | undefined): ((html: Buffer) => Buffer) | null;
 
 export type RequestHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 

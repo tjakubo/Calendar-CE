@@ -157,6 +157,32 @@ describe('one copy of the app per browser', () => {
     expect(again.runs()).toBe(false);
   });
 
+  it('tells a page that was taken over from, once it loads again, so that it does not take the app back', async () => {
+    sessionStorage.clear();
+    const first = openPage();
+    await tick();
+    const second = openPage();
+    await tick();
+    second.instance.takeOver();
+    await tick();
+    expect(first.replaced).toHaveBeenCalledTimes(1);
+    locks.discard(first.id);
+    await tick();
+    expect(second.runs()).toBe(true);
+
+    // The first page, loaded again in the same tab (sessionStorage stays), waits and is told why.
+    const told: boolean[] = [];
+    const wait = () => claimInstance({ locks: locks.page(++pages), onWaiting: ({ afterReplaced }) => told.push(afterReplaced), onReplaced: () => {} });
+    wait();
+    await tick();
+    expect(told).toEqual([true]);
+    // The mark is used up: a page that was not taken over from is not told so.
+    wait();
+    await tick();
+    expect(told).toEqual([true, false]);
+    sessionStorage.clear();
+  });
+
   it('takes the lock from a page that does not answer, which stops as soon as it runs', async () => {
     const first = openPage();
     await tick();
