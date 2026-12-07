@@ -220,6 +220,49 @@ describe('CalDavBackend', () => {
     ]);
   });
 
+  describe('shared homes', () => {
+    const calendarAt = (href: string, name: string) =>
+      `<d:response><d:href>${href}</d:href><d:propstat><d:prop>
+        <d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>${name}</d:displayname>
+        <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>
+      </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+    const shared = account({ principalUrl: 'https://dav.example.com/alice/', sharedHomes: ['https://dav.example.com/family/'] });
+    const homes = (family: Answer): ((req: DavRequest) => Answer | undefined) => (req) => {
+      if (req.url === 'https://dav.example.com/alice/') return { status: 207, body: ms(calendarAt('/alice/work/', 'Work')) };
+      if (req.url === 'https://dav.example.com/family/') return family;
+      return undefined;
+    };
+
+    it('lists the calendars of the shared homes after its own', async () => {
+      const { backendFor } = await load(homes({ status: 207, body: ms(calendarAt('/family/trips/', 'Trips')) }));
+      const listed = await backendFor(shared).listCalendars();
+      expect(listed.map((c) => [c.displayName, c.remoteId])).toEqual([
+        ['Work', 'https://dav.example.com/alice/work/'],
+        ['Trips', 'https://dav.example.com/family/trips/'],
+      ]);
+    });
+
+    it('drops a shared home that is gone or no longer allowed, and keeps the rest', async () => {
+      for (const status of [403, 404]) {
+        const { backendFor } = await load(homes({ status }));
+        expect((await backendFor(shared).listCalendars()).map((c) => c.displayName)).toEqual(['Work']);
+      }
+    });
+
+    it('fails the listing when a shared home errors otherwise, so its calendars are not dropped from the device', async () => {
+      for (const status of [401, 500, 503]) {
+        const { backendFor } = await load(homes({ status }));
+        await expect(backendFor(shared).listCalendars()).rejects.toBeDefined();
+      }
+    });
+
+    it('finds nothing to share for an account without a principal', async () => {
+      const { backendFor, log } = await load();
+      expect(await backendFor(account()).findSharedHomes?.()).toEqual([]);
+      expect(log).toEqual([]);
+    });
+  });
+
   it('builds object URLs inside the collection, also from awkward UIDs', async () => {
     const { backendFor } = await load();
     const backend = backendFor(account());

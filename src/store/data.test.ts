@@ -1099,6 +1099,53 @@ describe('the store\'s own messages', () => {
   });
 });
 
+describe('calendars of other users', () => {
+  const HOME = 'https://dav.example.org/family/';
+  async function withShared() {
+    const b = await boot();
+    b.fake.addCalendar('https://dav.example.org/me/work/', { displayName: 'Work' });
+    b.fake.addCalendar(`${HOME}trips/`, { displayName: 'Trips', readOnly: true });
+    b.fake.findSharedHomes = async () => [HOME];
+    const account = () => b.state().accounts.find((a) => a.id === USER)!;
+    return { ...b, account };
+  }
+
+  it('keeps the homes the server shows and syncs their calendars with the others', async () => {
+    const b = await withShared();
+    expect(await b.state().findSharedCalendars(USER)).toBe(1);
+    expect(b.account().sharedHomes).toEqual([HOME]);
+    expect(b.state().calendars.filter((c) => c.accountId === USER).map((c) => c.name).sort()).toEqual(['Trips', 'Work']);
+    expect(b.calendar(`${HOME}trips/`).readOnly).toBe(true);
+  });
+
+  it('forgets the homes when the server shows none, and with them their calendars', async () => {
+    const b = await withShared();
+    await b.state().findSharedCalendars(USER);
+    b.fake.calendars.delete(`${HOME}trips/`);
+    b.fake.findSharedHomes = async () => [];
+    expect(await b.state().findSharedCalendars(USER)).toBe(0);
+    expect(b.account().sharedHomes).toBeUndefined();
+    expect(b.state().calendars.map((c) => c.name)).toEqual(['Work']);
+  });
+
+  it('stays as it was when the search fails', async () => {
+    const b = await withShared();
+    await b.state().findSharedCalendars(USER);
+    b.fake.findSharedHomes = async () => {
+      throw new b.BackendError('network', 'offline');
+    };
+    await expect(b.state().findSharedCalendars(USER)).rejects.toMatchObject({ code: 'network' });
+    expect(b.account().sharedHomes).toEqual([HOME]);
+    expect(b.state().calendars).toHaveLength(2);
+  });
+
+  it('has nothing to look for on the account of this device', async () => {
+    const b = await withShared();
+    await b.state().setupLocalDefaults();
+    expect(await b.state().findSharedCalendars('local')).toBe(0);
+  });
+});
+
 describe('the calendar and task list new items go to', () => {
   /** A CalDAV account served by the test's fake backend, as `addCalDavAccount` leaves it before its first sync. */
   const DAV = { id: 'dav1', kind: 'caldav' as const, name: 'Server', serverUrl: 'https://dav.example.org/', username: 'me', password: 'secret', useProxy: false };

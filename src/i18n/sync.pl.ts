@@ -14,6 +14,8 @@ export const syncPl: Record<keyof typeof syncEn, string> = {
   'status.syncing': 'Synchronizowanie…',
   'status.firstSync': 'Pobieranie kalendarzy…',
   'status.refreshFailed': 'Nie udało się odświeżyć: {error}',
+  'account.findShared': 'Wyszukaj udostępnione kalendarze',
+  'account.findShared.done': 'Znalezione udostępnione kalendarze: {n}',
 
   'save.saved': 'Zapisano',
   'save.localFailed': 'Nie udało się zapisać na tym urządzeniu: pamięć jest pełna lub zablokowana.',
@@ -25,6 +27,9 @@ export const syncPl: Record<keyof typeof syncEn, string> = {
   'settings.group.format': 'Język i format',
   'settings.group.view': 'Widok kalendarza',
   'settings.group.newEvents': 'Nowe wydarzenia',
+  'settings.group.windows': 'Karty i okna',
+  'settings.autoTakeOver': 'Przejmuj od innej karty',
+  'settings.autoTakeOver.hint': 'Gdy aplikacja jest już otwarta w innej karcie lub oknie, ta karta przejmuje ją od razu, zamiast czekać na „Użyj tutaj”. Tamta karta pokazuje wtedy stronę oczekiwania, a niezapisane tam zmiany są tracone.',
   'settings.allSettings': 'Wszystkie ustawienia',
 
   'settings.textSize.system': 'Rozmiar tekstu jak w systemie',

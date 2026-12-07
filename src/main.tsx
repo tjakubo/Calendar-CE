@@ -3,7 +3,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import '@fontsource-variable/inter';
 import './styles/index.css';
-import { claimInstance } from './lib/instance';
+import { claimInstance, whenActive } from './lib/instance';
+import { wantsAutoTakeOver } from './lib/instanceSetting';
 import { LoadFailedScreen, OtherTabScreen } from './components/ui/OtherTabScreen';
 
 // Only what is above loads before this page may run the app: the app's
@@ -22,13 +23,25 @@ let waiting: Root | null = null;
 const instance = claimInstance({
   // The Android app is one copy by itself.
   ...(isNative ? { locks: null } : {}),
-  onWaiting() {
+  onWaiting({ yielded }) {
     waiting = createRoot(container);
-    waiting.render(
-      <StrictMode>
-        <OtherTabScreen onUseHere={() => instance.takeOver()} />
-      </StrictMode>,
-    );
+    const show = (switching: boolean) =>
+      waiting?.render(
+        <StrictMode>
+          <OtherTabScreen key={String(switching)} automatic={switching} onUseHere={() => instance.takeOver()} />
+        </StrictMode>,
+      );
+    show(false);
+    // As if "Use here" were pressed, once the person is on this page. Not after being taken over from while in use,
+    // or the two pages would pass the app between them for good. `instance` is there by the time the lock answers.
+    if (!yielded && wantsAutoTakeOver()) {
+      queueMicrotask(() =>
+        whenActive(() => {
+          show(true);
+          instance.takeOver();
+        }),
+      );
+    }
   },
 });
 

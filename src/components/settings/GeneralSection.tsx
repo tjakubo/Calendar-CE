@@ -5,6 +5,8 @@ import { useFormat } from '@/hooks/useFormat';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { describeAlarm } from '@/lib/describe';
 import { localTimezone } from '@/lib/ical/timezone';
+import { servedAutoTakeOver } from '@/lib/instanceSetting';
+import { isNative } from '@/lib/platform';
 import { changeSettings, resetSettings } from '@/lib/saveFeedback';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl, SettingGroup, SettingRow, ToggleRow } from '@/components/ui/Controls';
@@ -193,6 +195,17 @@ export function GeneralSection() {
           </select>
         </SettingRow>
       </SettingGroup>
+      {/* The Android app is one copy by itself: there is no other tab to take over from. */}
+      {!isNative && (
+        <SettingGroup title={t('settings.group.windows')}>
+          <ToggleRow
+            label={t('settings.autoTakeOver')}
+            hint={t('settings.autoTakeOver.hint')}
+            checked={s.autoTakeOver ?? servedAutoTakeOver()}
+            onChange={(autoTakeOver) => changeSettings({ autoTakeOver })}
+          />
+        </SettingGroup>
+      )}
       <div className="pt-6">
         <Button variant="outline" onClick={resetSettings}>
           {t('settings.resetSettings')}

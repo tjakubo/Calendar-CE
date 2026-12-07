@@ -99,6 +99,12 @@ export interface CalendarBackend {
   readonly remote: boolean;
 
   listCalendars(): Promise<RemoteCalendar[]>;
+  /**
+   * Addresses of other calendar homes this login may read, such as a shared
+   * account's on Radicale; the account keeps them and `listCalendars` lists
+   * them too. Backends with no such thing leave it out.
+   */
+  findSharedHomes?(): Promise<string[]>;
   /** Resolves to the new calendar's `remoteId`. */
   createCalendar(input: NewRemoteCalendar): Promise<string>;
   updateCalendar(remoteId: string, patch: RemoteCalendarPatch): Promise<void>;

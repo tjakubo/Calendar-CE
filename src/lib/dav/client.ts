@@ -40,6 +40,10 @@ export interface RemoteObject extends RemoteObjectRef {
 
 const XML_HEADER = '<?xml version="1.0" encoding="utf-8"?>';
 const MAX_REDIRECTS = 5;
+/** How many folders beside the principal are looked into for shared calendars. */
+const MAX_SHARED_CANDIDATES = 25;
+
+const withoutSlash = (url: string) => url.replace(/\/+$/, '');
 
 const CALENDAR_PROPS = `
   <d:resourcetype/>
@@ -237,6 +241,61 @@ export class CalDavClient {
       displayName: text(okProp(r, key(NS.DAV, 'displayname'))),
       email: addresses[0]?.slice(7),
     };
+  }
+
+  /**
+   * Calendar homes of other users that this login may read, such as a shared
+   * "family" account on Radicale (which has no sharing: it shows a login the
+   * collections its rights allow, beside its own). Looks at what sits next to
+   * the principal and keeps the folders that hold calendars. Only what the
+   * server lists for this login comes back, so nothing private is found.
+   *
+   * Asks for nothing that fails the account: a server that does not list
+   * its principals (most do not) gives an empty list. A network failure and a
+   * refused login are thrown, as they say nothing about sharing.
+   */
+  async findSharedHomes(principalUrl: string, homeUrl: string): Promise<string[]> {
+    const parent = new URL('../', principalUrl);
+    // A principal at the root has nothing beside it.
+    if (parent.pathname === new URL(principalUrl).pathname) return [];
+    const own = new Set([principalUrl, homeUrl].map(withoutSlash));
+
+    const listing = await this.listing(parent.toString());
+    const candidates = listing.filter((url) => !own.has(withoutSlash(url)) && withoutSlash(url) !== withoutSlash(parent.toString())).slice(0, MAX_SHARED_CANDIDATES);
+
+    const homes: string[] = [];
+    for (const candidate of candidates) {
+      try {
+        if ((await this.listCalendars(candidate)).length) homes.push(candidate);
+      } catch (err) {
+        // Not for this login after all, or gone.
+        if (err instanceof DavHttpError && err.status !== 401) continue;
+        throw err;
+      }
+    }
+    return homes;
+  }
+
+  /** The collections one level below `url`; none when the server does not list them. */
+  private async listing(url: string): Promise<string[]> {
+    const body = `${XML_HEADER}<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>`;
+    let ms;
+    try {
+      ms = await this.multistatus('PROPFIND', url, body, '1');
+    } catch (err) {
+      if (err instanceof DavHttpError && err.status !== 401) return [];
+      throw err;
+    }
+    return ms.responses.flatMap((r) => {
+      if (!okProp(r, key(NS.DAV, 'resourcetype'))?.getElementsByTagNameNS(NS.DAV, 'collection').length) return [];
+      try {
+        return [resolveHref(r.href, ms.url, new URL(url)).toString()];
+      } catch (err) {
+        // A listing that points somewhere else is not followed, and does not fail the account.
+        if (err instanceof DavAddressRefused) return [];
+        throw err;
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------

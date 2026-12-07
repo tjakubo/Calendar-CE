@@ -40,6 +40,8 @@ export class FakeBackend implements CalendarBackend {
   /** Runs after a write was applied, before it is answered: a slow or lost response. */
   after?: (call: string) => void | Promise<void>;
   putObjects?: (cal: Calendar, items: NewObject[], onProgress?: PutProgress) => Promise<RemoteObject[]>;
+  /** Set by a test that has shared homes to find (the calendars are those added under them). */
+  findSharedHomes?: () => Promise<string[]>;
 
   private rev = 0;
   private ids = 0;

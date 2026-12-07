@@ -9,6 +9,15 @@
 //                             only requests for its host name (and for IP
 //                             addresses, local names and CALENDAR_PUBLIC_HOSTS).
 //
+// Defaults for settings each person can change (read when the server starts,
+// written into the page; a person's own choice wins):
+//
+//   CALENDAR_AUTO_TAKEOVER    "true": a tab opened while the app runs in
+//                             another one takes over from it at once, instead
+//                             of waiting for "Use here". The tab it takes
+//                             from shows the waiting page, and edits not yet
+//                             saved there are lost.
+//
 // Links the app shows (build time only; empty by default, and an empty one
 // is not shown at all):
 //
@@ -44,6 +53,17 @@ export function resolvePublicConfig(env = process.env) {
   return {
     appUrl: httpUrl('VITE_APP_URL', setting(env, 'VITE_APP_URL', DEFAULTS.appUrl)),
   };
+}
+
+/** Whether a variable holds a switch that is on: true, 1, yes or on. */
+const switchedOn = (value) => /^(1|true|yes|on)$/i.test((value ?? '').trim());
+
+/**
+ * The defaults the operator gives to settings, only those that are set: a
+ * person's own choice in the app wins over them.
+ */
+export function resolveDefaults(env = process.env) {
+  return switchedOn(env.CALENDAR_AUTO_TAKEOVER) ? { autoTakeOver: true } : {};
 }
 
 /**

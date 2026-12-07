@@ -54,6 +54,9 @@ export class CalDavBackend implements CalendarBackend {
   readonly remote = true;
   private readonly client: CalDavClient;
   private readonly home: string;
+  /** Other homes whose calendars this login may read, found once (see `findSharedHomes`). */
+  private readonly sharedHomes: string[];
+  private readonly principal: string | undefined;
 
   constructor(account: Account) {
     // Without the password every request would be a failed login attempt.
@@ -61,10 +64,31 @@ export class CalDavBackend implements CalendarBackend {
     if (!account.homeUrl) throw new BackendError('other', t('data.noHome'));
     this.client = clientFor(account);
     this.home = account.homeUrl;
+    this.principal = account.principalUrl;
+    this.sharedHomes = account.sharedHomes ?? [];
   }
 
+  /** The account's own calendars, then those of the shared homes it was found to have access to. */
   listCalendars(): Promise<RemoteCalendar[]> {
-    return mapped(async () => (await this.client.listCalendars(this.home)).map(({ url, ...rest }) => ({ ...rest, remoteId: url, url })));
+    return mapped(async () => {
+      const lists = await Promise.all([
+        this.client.listCalendars(this.home),
+        ...this.sharedHomes.map((home) =>
+          this.client.listCalendars(home).catch((err) => {
+            // Access taken away or the folder gone: its calendars leave the list. Anything else (a
+            // network failure) must not, or they would be dropped from the device with their items.
+            if (err instanceof DavHttpError && (err.status === 403 || err.status === 404)) return [];
+            throw err;
+          }),
+        ),
+      ]);
+      return lists.flat().map(({ url, ...rest }) => ({ ...rest, remoteId: url, url }));
+    });
+  }
+
+  findSharedHomes(): Promise<string[]> {
+    if (!this.principal) return Promise.resolve([]);
+    return mapped(() => this.client.findSharedHomes(this.principal!, this.home));
   }
 
   createCalendar(input: NewRemoteCalendar): Promise<string> {

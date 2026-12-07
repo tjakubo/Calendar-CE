@@ -1,0 +1,44 @@
+# The root and every login's own principal and calendars (what "owner_only" gives).
+[root]
+user: .+
+collection:
+permissions: R
+
+[principal]
+user: .+
+collection: {user}
+permissions: RW
+
+[calendars]
+user: .+
+collection: {user}/[^/]+
+permissions: rw
+
+# "family" is an account nobody signs in to day to day: alice and bob read and write its calendars.
+[family-principal]
+user: alice|bob
+collection: family
+permissions: R
+
+[family-calendars]
+user: alice|bob
+collection: family/[^/]+
+permissions: rw
+
+# "team": alice writes, bob only reads.
+[team-principal]
+user: alice|bob
+collection: team
+permissions: R
+
+[team-alice]
+user: alice
+collection: team/[^/]+
+permissions: rw
+
+[team-bob]
+user: bob
+collection: team/[^/]+
+permissions: r
+
+# carol is in none of them: she must see no one else's calendars.
